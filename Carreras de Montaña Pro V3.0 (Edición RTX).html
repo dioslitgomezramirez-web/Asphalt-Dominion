@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<!-- saved from url=(0032)http://127.0.0.1:5500/index.html -->
+<html lang="es"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Carreras de Montaña Pro V3.0 (Edición RTX)</title>
+    <script src="./Carreras de Montaña Pro V3.0 (Edición RTX)_files/matter.min.js.descarga"></script>
+    <style>
+        :root {
+            --ui-color: rgba(255, 255, 255, 0.95);
+            --ui-bg: rgba(0, 0, 0, 0.65);
+            --font-main: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            --accent: #4CAF50;
+        }
+
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            overflow: hidden; background-color: #111;
+            font-family: var(--font-main); touch-action: none;
+            user-select: none; -webkit-user-select: none;
+        }
+
+        #gameCanvas { display: block; width: 100%; height: 100%; }
+
+        /* Capas de Interfaz */
+        .layer {
+            position: absolute; top: 0; left: 0;
+            width: 100%; height: 100%;
+        }
+
+        #ui-layer { 
+            pointer-events: none; 
+            z-index: 5; 
+            display: flex; flex-direction: column; 
+        }
+        
+        .top-ui { 
+            display: flex; justify-content: space-between; align-items: flex-start;
+            padding: env(safe-area-inset-top, 20px) env(safe-area-inset-right, 20px) 0 env(safe-area-inset-left, 20px);
+            pointer-events: auto;
+        }
+
+        .left-stats { display: flex; flex-direction: column; gap: 10px; }
+        .right-stats { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+
+        .stats-box {
+            background: var(--ui-bg); color: var(--ui-color);
+            padding: 10px 20px; border-radius: 20px; font-size: 1.2rem; font-weight: bold;
+            display: flex; align-items: center; gap: 12px;
+            border: 2px solid rgba(255,255,255,0.15); backdrop-filter: blur(8px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+
+        .fuel-container {
+            width: 15vw; min-width: 100px; max-width: 180px; height: 20px; background: #222;
+            border-radius: 10px; border: 2px solid #ddd; overflow: hidden; position: relative;
+            box-shadow: inset 0 2px 5px rgba(0,0,0,0.8);
+        }
+
+        #fuel-bar {
+            width: 100%; height: 100%; background: linear-gradient(90deg, #ff0000, #ffeb3b 50%, #4CAF50);
+            transition: width 0.1s linear, background 0.3s;
+        }
+
+        .distance-box {
+            text-align: right; font-size: 1.8rem; text-shadow: 2px 2px 5px rgba(0,0,0,0.8);
+            color: white; font-weight: 900; background: var(--ui-bg); padding: 5px 15px; border-radius: 15px;
+            backdrop-filter: blur(8px); border: 2px solid rgba(255,255,255,0.15);
+        }
+
+        /* Insignia RTX (Estilo Nvidia) */
+        .rtx-badge {
+            background: linear-gradient(90deg, #76b900, #5c9100);
+            color: white; font-weight: 900; font-size: 1.1rem; letter-spacing: 1px;
+            padding: 8px 15px; border-radius: 5px; cursor: pointer;
+            box-shadow: 0 4px 10px rgba(118, 185, 0, 0.4); border: 2px solid #a8ff00;
+            text-shadow: 1px 1px 2px black; transition: all 0.2s; pointer-events: auto;
+        }
+        .rtx-badge:active { transform: scale(0.95); }
+        .rtx-badge.off { background: #555; border-color: #777; color: #aaa; box-shadow: none; text-shadow: none; }
+
+        /* Controles Responsivos */
+        #controls { 
+            position: absolute; bottom: env(safe-area-inset-bottom, 20px); 
+            left: env(safe-area-inset-left, 20px); right: env(safe-area-inset-right, 20px);
+            display: flex; justify-content: space-between; pointer-events: none;
+        }
+
+        .pedal {
+            width: 18vw; max-width: 110px; min-width: 80px; 
+            height: 22vh; max-height: 150px; min-height: 100px; 
+            background: linear-gradient(180deg, #e0e0e0 0%, #757575 100%);
+            border: 4px solid #333; border-radius: 20px;
+            box-shadow: 0 12px 25px rgba(0,0,0,0.6), inset 0 6px 12px rgba(255,255,255,0.6);
+            display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+            padding-bottom: 15px; font-weight: 900; color: #222; font-size: clamp(0.9rem, 2vw, 1.2rem);
+            transition: transform 0.1s, filter 0.1s, box-shadow 0.1s; cursor: pointer;
+            pointer-events: auto; /* Reactivar clicks/toques solo en pedales */
+        }
+        .pedal:active, .pedal.active { 
+            transform: translateY(10%) rotateX(15deg); filter: brightness(0.85); 
+            box-shadow: 0 2px 10px rgba(0,0,0,0.6), inset 0 3px 8px rgba(0,0,0,0.8);
+        }
+        .pedal-dots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 15%; }
+        .dot { width: clamp(8px, 2vw, 14px); height: clamp(8px, 2vw, 14px); background: #444; border-radius: 50%; box-shadow: inset 1px 1px 4px rgba(0,0,0,0.9), 1px 1px 1px rgba(255,255,255,0.4); }
+
+        /* Menú Principal */
+        #main-menu {
+            background: linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%);
+            z-index: 20; display: flex; flex-direction: column; align-items: center;
+            overflow-y: auto; padding: 40px 20px; box-sizing: border-box; color: white;
+        }
+
+        h1.title { font-size: clamp(2.5rem, 6vw, 4rem); margin-bottom: 5px; text-transform: uppercase; color: #FFC107; text-shadow: 0 4px 10px rgba(0,0,0,0.8); text-align: center; font-style: italic; }
+        .section-title { width: 100%; max-width: 800px; border-bottom: 2px solid rgba(255,255,255,0.2); padding-bottom: 5px; margin-top: 25px; font-size: 1.5rem; color: #ddd; }
+
+        .selector-grid {
+            display: flex; gap: 15px; margin-top: 20px; max-width: 800px; width: 100%;
+            overflow-x: auto; padding-bottom: 15px; scrollbar-width: none;
+            -ms-overflow-style: none; /* IE 10+ */
+        }
+        .selector-grid::-webkit-scrollbar { display: none; }
+
+        .card {
+            flex: 0 0 auto; width: 160px; background: rgba(0,0,0,0.5); border: 3px solid #555;
+            border-radius: 18px; padding: 15px; cursor: pointer; transition: all 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            text-align: center; display: flex; flex-direction: column; align-items: center;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.4);
+        }
+        .card:hover { border-color: #999; transform: translateY(-8px); box-shadow: 0 10px 20px rgba(0,0,0,0.5); }
+        .card.selected { border-color: var(--accent); background: rgba(76, 175, 80, 0.25); box-shadow: 0 0 20px rgba(76, 175, 80, 0.6); transform: scale(1.05); }
+        .card-icon { font-size: 3rem; margin-bottom: 10px; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5)); }
+        .card-title { font-weight: bold; font-size: 1.1rem; margin-bottom: 5px; }
+        .card-desc { font-size: 0.8rem; color: #bbb; line-height: 1.2; }
+
+        .btn-primary {
+            margin-top: 30px; padding: 15px 50px; font-size: clamp(1.5rem, 4vw, 2.2rem); font-weight: 900;
+            background: linear-gradient(180deg, #4CAF50 0%, #2E7D32 100%); color: white; border: none; border-radius: 50px;
+            cursor: pointer; box-shadow: 0 8px 25px rgba(76, 175, 80, 0.5), inset 0 2px 5px rgba(255,255,255,0.4); transition: transform 0.2s, filter 0.2s; text-transform: uppercase;
+        }
+        .btn-primary:hover { transform: scale(1.08); filter: brightness(1.1); }
+
+        #message-screen {
+            background: rgba(0,0,0,0.9); display: flex; flex-direction: column;
+            justify-content: center; align-items: center; color: white; z-index: 10;
+            pointer-events: auto; backdrop-filter: blur(10px);
+        }
+        .hidden { display: none !important; }
+
+        @media (max-width: 600px) {
+            .stats-box { font-size: 1rem; padding: 8px 12px; gap: 8px;}
+            .rtx-badge { font-size: 0.9rem; padding: 6px 10px; }
+            .distance-box { font-size: 1.4rem; padding: 5px 10px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Menú Principal -->
+    <div id="main-menu" class="layer">
+        <h1 class="title">Carreras Pro</h1>
+        
+        <div class="section-title">Elige tu Vehículo</div>
+        <div class="selector-grid" id="vehicles-grid"><div class="card"><div class="card-icon">🚙</div><div class="card-title">Jeep Clásico</div><div class="card-desc">Equilibrado y seguro.</div></div><div class="card"><div class="card-icon">🏎️</div><div class="card-title">Buggy Veloz</div><div class="card-desc">Rápido pero inestable.</div></div><div class="card selected"><div class="card-icon">🚜</div><div class="card-title">Tractor Fuerte</div><div class="card-desc">Pesado y ahorrador.</div></div></div>
+
+        <div class="section-title">Elige el Entorno</div>
+        <div class="selector-grid" id="maps-grid"><div class="card"><div class="card-icon">🌲</div><div class="card-title">Colinas Verdes</div><div class="card-desc">Gravedad normal.</div></div><div class="card selected"><div class="card-icon">❄️</div><div class="card-title">Pico Helado</div><div class="card-desc">Suelo resbaladizo.</div></div><div class="card"><div class="card-icon">🌕</div><div class="card-title">Cráter Lunar</div><div class="card-desc">Baja gravedad.</div></div></div>
+
+        <button class="btn-primary" id="btn-play">JUGAR AHORA</button>
+    </div>
+
+    <!-- Contenedor del Juego -->
+    <div id="game-container" class="layer hidden">
+        <canvas id="gameCanvas" width="1280" height="585"></canvas>
+
+        <div id="ui-layer" class="layer">
+            <div class="top-ui">
+                <div class="left-stats">
+                    <div class="stats-box">
+                        <span>⛽</span>
+                        <div class="fuel-container"><div id="fuel-bar" style="width: 29.656%;"></div></div>
+                        <span style="filter: drop-shadow(0 2px 2px rgba(0,0,0,0.8));">🪙</span>
+                        <span id="coin-count">100</span>
+                    </div>
+                </div>
+                <div class="right-stats">
+                    <div class="rtx-badge off" id="rtx-toggle">RTX: OFF</div>
+                    <div class="distance-box">
+                        <div id="distance-display">158m</div>
+                        <div style="font-size: 0.9rem; color: #ffd700; opacity: 0.9;">Récord: <span id="record-display">158</span>m</div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="controls">
+                <div class="pedal" id="btn-brake">
+                    <div class="pedal-dots">
+                        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+                        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+                    </div>FRENAR
+                </div>
+                <div class="pedal" id="btn-gas">
+                    <div class="pedal-dots">
+                        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+                        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+                    </div>ACELERAR
+                </div>
+            </div>
+        </div>
+
+        <!-- Pantalla de Muerte -->
+        <div id="message-screen" class="layer hidden">
+            <h1 id="msg-title" style="font-size: clamp(3rem, 8vw, 5rem); margin-bottom: 10px; text-transform: uppercase; color: #F44336; text-shadow: 0 4px 15px rgba(244, 67, 54, 0.5);">¡CHOQUE!</h1>
+            <p id="msg-reason" style="font-size: clamp(1.2rem, 3vw, 2rem); color: #ffaa00; margin-bottom: 40px; font-weight: bold; text-align: center;">¡CHOQUE! CUIDADO CON EL TECHO</p>
+            <div style="display: flex; gap: 20px; flex-wrap: wrap; justify-content: center;">
+                <button class="btn-primary" id="btn-restart" style="margin-top: 0; background: linear-gradient(180deg, #2196F3 0%, #1565C0 100%); box-shadow: 0 8px 25px rgba(33, 150, 243, 0.5);">REINTENTAR</button>
+                <button class="btn-primary" id="btn-menu" style="margin-top: 0; background: linear-gradient(180deg, #607D8B 0%, #37474F 100%); box-shadow: 0 8px 25px rgba(96, 125, 139, 0.5);">TALLER</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- CONFIGURACIÓN DE MATTER.JS ---
+        const Engine = Matter.Engine,
+              Runner = Matter.Runner,
+              Bodies = Matter.Bodies,
+              Body = Matter.Body,
+              Composite = Matter.Composite,
+              Constraint = Matter.Constraint,
+              Events = Matter.Events;
+
+        // --- BASES DE DATOS ---
+        const VEHICLES = [
+            { id: 'jeep', name: 'Jeep Clásico', icon: '🚙', desc: 'Equilibrado y seguro.', color: '#F44336', color2: '#B71C1C', mass: 0.002, speed: 0.05, fuelEff: 1.0, wFront: 30, wBack: 30 },
+            { id: 'buggy', name: 'Buggy Veloz', icon: '🏎️', desc: 'Rápido pero inestable.', color: '#29B6F6', color2: '#0277BD', mass: 0.0012, speed: 0.07, fuelEff: 1.5, wFront: 25, wBack: 25 },
+            { id: 'tractor', name: 'Tractor Fuerte', icon: '🚜', desc: 'Pesado y ahorrador.', color: '#66BB6A', color2: '#2E7D32', mass: 0.004, speed: 0.04, fuelEff: 0.6, wFront: 25, wBack: 40 }
+        ];
+
+        // Añadimos datos de luz/ambiente RTX a los mapas
+        const MAPS = [
+            { id: 'bosque', name: 'Colinas Verdes', icon: '🌲', desc: 'Gravedad normal.', bg: '#87CEEB', ground: '#5C4033', surface: '#4CAF50', grav: 1.2, friction: 0.8, rtxColor: 'rgba(255, 250, 200, 0.3)', rtxShadow: 'rgba(0,0,0,0.4)' },
+            { id: 'nieve', name: 'Pico Helado', icon: '❄️', desc: 'Suelo resbaladizo.', bg: '#8caebf', ground: '#5b717d', surface: '#FFFFFF', grav: 1.2, friction: 0.15, rtxColor: 'rgba(200, 230, 255, 0.2)', rtxShadow: 'rgba(10,30,50,0.5)' },
+            { id: 'luna', name: 'Cráter Lunar', icon: '🌕', desc: 'Baja gravedad.', bg: '#0B0C10', ground: '#222222', surface: '#777777', grav: 0.4, friction: 0.7, rtxColor: 'rgba(100, 150, 255, 0.1)', rtxShadow: 'rgba(0,0,0,0.8)' }
+        ];
+
+        let selectedVehicle = VEHICLES[0];
+        let selectedMap = MAPS[0];
+
+        // --- VARIABLES GLOBALES ---
+        let engine, runner, canvas, ctx, width, height;
+        let car, terrainBodies = [], terrainPoints = [], collectibles = [], floatingTexts = [], particles = [];
+        
+        let isGameOver = true, distance = 0, maxDistance = 0, coins = 0;
+        let maxFuel = 100, fuel = maxFuel;
+        let record = localStorage.getItem('hc_record_v30') || 0;
+        let keys = { gas: false, brake: false };
+        let lastTerrainX = -500;
+        const terrainSliceWidth = 80;
+
+        // Variables RTX
+        let rtxEnabled = true;
+
+        // UI Elementos
+        const uiFuelBar = document.getElementById('fuel-bar'), uiCoinCount = document.getElementById('coin-count');
+        const uiDistance = document.getElementById('distance-display'), uiRecord = document.getElementById('record-display');
+        const btnRtx = document.getElementById('rtx-toggle');
+        
+        // --- INICIALIZACIÓN ---
+        function init() {
+            canvas = document.getElementById('gameCanvas');
+            ctx = canvas.getContext('2d');
+            resizeCanvas(); 
+            window.addEventListener('resize', resizeCanvas);
+            
+            buildMenu();
+            setupControls();
+
+            // Toggle RTX
+            btnRtx.onclick = () => {
+                rtxEnabled = !rtxEnabled;
+                btnRtx.innerText = rtxEnabled ? "RTX: ON" : "RTX: OFF";
+                btnRtx.className = rtxEnabled ? "rtx-badge" : "rtx-badge off";
+            };
+
+            engine = Engine.create();
+            runner = Runner.create();
+            
+            Events.on(engine, 'beforeUpdate', gameLoop);
+            Events.on(engine, 'collisionStart', handleCollisions);
+            requestAnimationFrame(render);
+        }
+
+        function buildMenu() {
+            const vGrid = document.getElementById('vehicles-grid');
+            VEHICLES.forEach(v => {
+                const card = document.createElement('div');
+                card.className = `card ${v.id === selectedVehicle.id ? 'selected' : ''}`;
+                card.innerHTML = `<div class="card-icon">${v.icon}</div><div class="card-title">${v.name}</div><div class="card-desc">${v.desc}</div>`;
+                card.onclick = () => {
+                    document.querySelectorAll('#vehicles-grid .card').forEach(c => c.classList.remove('selected'));
+                    card.classList.add('selected');
+                    selectedVehicle = v;
+                };
+                vGrid.appendChild(card);
+            });
+
+            const mGrid = document.getElementById('maps-grid');
+            MAPS.forEach(m => {
+                const card = document.createElement('div');
+                card.className = `card ${m.id === selectedMap.id ? 'selected' : ''}`;
+                card.innerHTML = `<div class="card-icon">${m.icon}</div><div class="card-title">${m.name}</div><div class="card-desc">${m.desc}</div>`;
+                card.onclick = () => {
+                    document.querySelectorAll('#maps-grid .card').forEach(c => c.classList.remove('selected'));
+                    card.classList.add('selected');
+                    selectedMap = m;
+                };
+                mGrid.appendChild(card);
+            });
+
+            document.getElementById('btn-play').onclick = launchGame;
+            document.getElementById('btn-restart').onclick = launchGame;
+            document.getElementById('btn-menu').onclick = showMenu;
+            uiRecord.innerText = Math.floor(record);
+        }
+
+        function showMenu() {
+            document.getElementById('message-screen').classList.add('hidden');
+            document.getElementById('game-container').classList.add('hidden');
+            document.getElementById('main-menu').classList.remove('hidden');
+            Engine.clear(engine); Composite.clear(engine.world); runner.enabled = false;
+        }
+
+        function launchGame() {
+            document.getElementById('main-menu').classList.add('hidden');
+            document.getElementById('message-screen').classList.add('hidden');
+            document.getElementById('game-container').classList.remove('hidden');
+            
+            Engine.clear(engine);
+            Composite.clear(engine.world);
+            terrainBodies = []; terrainPoints = []; collectibles = []; floatingTexts = []; particles = [];
+            lastTerrainX = -1000;
+            
+            distance = 0; maxDistance = 0; coins = 0; fuel = maxFuel; isGameOver = false;
+            
+            engine.world.gravity.y = selectedMap.grav;
+            
+            updateUI();
+            generateTerrain(3000);
+            createCar(0, getTerrainHeightAt(0) - 200);
+            
+            runner.enabled = true;
+            Runner.run(runner, engine);
+        }
+
+        // --- SISTEMA DE TERRENO ---
+        function noise(x) { return Math.sin(x * 0.005) * 150 + Math.sin(x * 0.01) * 50 + Math.sin(x * 0.002) * 200; }
+        function getTerrainHeightAt(x) { return height/2 + noise(x); }
+
+        function generateTerrain(targetX) {
+            while (lastTerrainX < targetX) {
+                const x1 = lastTerrainX, y1 = getTerrainHeightAt(x1);
+                const x2 = lastTerrainX + terrainSliceWidth, y2 = getTerrainHeightAt(x2);
+                const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2;
+                const length = Math.hypot(x2 - x1, y2 - y1);
+                const angle = Math.atan2(y2 - y1, x2 - x1);
+
+                const segment = Bodies.rectangle(cx, cy + 50, length + 2, 100, {
+                    isStatic: true, angle: angle, friction: selectedMap.friction, restitution: 0.1, label: 'terrain'
+                });
+
+                Composite.add(engine.world, segment);
+                terrainBodies.push(segment); terrainPoints.push({x: x1, y: y1});
+
+                if (x1 > 500 && Math.random() < 0.15) spawnCollectible(cx, cy - 90);
+                lastTerrainX += terrainSliceWidth;
+            }
+        }
+
+        function spawnCollectible(x, y) {
+            const isFuel = Math.random() < 0.25; 
+            const type = isFuel ? 'fuel' : 'coin';
+            const radius = isFuel ? 25 : 15;
+            const item = Bodies.circle(x, y, radius, { isStatic: true, isSensor: true, label: type });
+            Composite.add(engine.world, item);
+            collectibles.push({ body: item, type: type, x: x, y: y });
+        }
+
+        function createCar(x, y) {
+            const group = Body.nextGroup(true);
+            const v = selectedVehicle;
+            
+            const chassis = Bodies.rectangle(x, y, 160, 40, { collisionFilter: { group: group }, density: v.mass, frictionAir: 0.01, label: 'chassis' });
+            Body.setCentre(chassis, {x: 0, y: 15}, true);
+
+            const wheelA = Bodies.circle(x - 50, y + 20, v.wBack, { collisionFilter: { group: group }, friction: 0.9, density: 0.002, restitution: 0.1, label: 'wheel' });
+            const wheelB = Bodies.circle(x + 50, y + 20, v.wFront, { collisionFilter: { group: group }, friction: 0.9, density: 0.002, restitution: 0.1, label: 'wheel' });
+
+            const axleA = Constraint.create({ bodyB: chassis, pointB: { x: -50, y: 20 }, bodyA: wheelA, stiffness: 0.2, damping: 0.1, length: 0 });
+            const axleB = Constraint.create({ bodyB: chassis, pointB: { x: 50, y: 20 }, bodyA: wheelB, stiffness: 0.2, damping: 0.1, length: 0 });
+
+            car = { chassis: chassis, wheelA: wheelA, wheelB: wheelB, spec: v };
+            Composite.add(engine.world, [chassis, wheelA, wheelB, axleA, axleB]);
+        }
+
+        // --- BUCLE PRINCIPAL (FÍSICAS) ---
+        function gameLoop() {
+            if (isGameOver || !car) return;
+
+            let baseConsumption = 0.03 * car.spec.fuelEff;
+            fuel -= baseConsumption;
+
+            let isGrounded = false;
+            for (let i = 0; i < engine.pairs.list.length; i++) {
+                let p = engine.pairs.list[i];
+                if (p.bodyA.label === 'terrain' || p.bodyB.label === 'terrain') { isGrounded = true; break; }
+            }
+
+            if (keys.gas) {
+                if (isGrounded) {
+                    Body.setAngularVelocity(car.wheelA, car.wheelA.angularVelocity + car.spec.speed);
+                    Body.setAngularVelocity(car.wheelB, car.wheelB.angularVelocity + car.spec.speed);
+                } else { Body.setAngularVelocity(car.chassis, car.chassis.angularVelocity - 0.004); }
+                fuel -= baseConsumption * 1.5; 
+
+                // Partículas Escape
+                const exhaustX = car.chassis.position.x - Math.cos(car.chassis.angle) * 75;
+                const exhaustY = car.chassis.position.y - Math.sin(car.chassis.angle) * 75 + 10;
+                particles.push({
+                    x: exhaustX + (Math.random() * 10 - 5), y: exhaustY + (Math.random() * 10 - 5),
+                    vx: -Math.cos(car.chassis.angle) * (Math.random() * 3 + 1), vy: -Math.sin(car.chassis.angle) * (Math.random() * 3 + 1) - 1,
+                    life: 1.0, size: Math.random() * 8 + 4
+                });
+            }
+            if (keys.brake) {
+                if (isGrounded) {
+                    Body.setAngularVelocity(car.wheelA, car.wheelA.angularVelocity - car.spec.speed);
+                    Body.setAngularVelocity(car.wheelB, car.wheelB.angularVelocity - car.spec.speed);
+                } else { Body.setAngularVelocity(car.chassis, car.chassis.angularVelocity + 0.004); }
+            }
+
+            for(let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.x += p.vx; p.y += p.vy; p.life -= 0.03; p.size += 0.3;
+                if(p.life <= 0) particles.splice(i, 1);
+            }
+
+            let currentDist = car.chassis.position.x / 50;
+            if (currentDist > maxDistance) maxDistance = currentDist;
+            if (car.chassis.position.x > lastTerrainX - 2500) generateTerrain(lastTerrainX + 2500);
+
+            if (fuel <= 0) { fuel = 0; gameOver("TE QUEDASTE SIN GASOLINA"); }
+            updateUI();
+        }
+
+        function handleCollisions(event) {
+            event.pairs.forEach(pair => {
+                const bodyA = pair.bodyA, bodyB = pair.bodyB;
+
+                if (bodyA.isSensor || bodyB.isSensor) {
+                    const sensor = bodyA.isSensor ? bodyA : bodyB;
+                    const other = bodyA.isSensor ? bodyB : bodyA;
+                    if (other.label === 'chassis' || other.label === 'wheel') collectItem(sensor);
+                }
+
+                if ((bodyA.label === 'chassis' && bodyB.label === 'terrain') || (bodyB.label === 'chassis' && bodyA.label === 'terrain')) {
+                    let angle = car.chassis.angle % (Math.PI * 2);
+                    if (angle < 0) angle += (Math.PI * 2);
+                    if (angle > 1.7 && angle < 4.6) gameOver("¡CHOQUE! CUIDADO CON EL TECHO");
+                }
+            });
+        }
+
+        function collectItem(sensorBody) {
+            const index = collectibles.findIndex(c => c.body === sensorBody);
+            if (index > -1) {
+                const item = collectibles[index];
+                if (item.type === 'coin') { coins += 10; createFloatingText(item.x, item.y, "+10", "255, 215, 0"); } 
+                else if (item.type === 'fuel') { fuel = Math.min(fuel + 50, maxFuel); createFloatingText(item.x, item.y, "+GAS", "76, 175, 80"); }
+                Composite.remove(engine.world, sensorBody); collectibles.splice(index, 1);
+            }
+        }
+
+        function createFloatingText(x, y, text, colorRGB) { floatingTexts.push({x: x, y: y, text: text, color: colorRGB, life: 1.0, opY: y}); }
+
+        function gameOver(reason) {
+            if (isGameOver) return;
+            isGameOver = true; Runner.stop(runner);
+            document.getElementById('msg-reason').innerText = reason;
+            document.getElementById('message-screen').classList.remove('hidden');
+            if (maxDistance > record) {
+                record = maxDistance; localStorage.setItem('hc_record_v30', record); uiRecord.innerText = Math.floor(record);
+            }
+        }
+
+        // --- RENDERIZADO RTX Y ADAPTATIVO ---
+        function render() {
+            if (!isGameOver && car) {
+                // Background Base
+                ctx.fillStyle = selectedMap.bg;
+                ctx.fillRect(0, 0, width, height);
+
+                const cameraX = car.chassis.position.x - width * 0.35;
+                const cameraY = car.chassis.position.y - height * 0.6;
+
+                ctx.save();
+                ctx.translate(-cameraX, -cameraY);
+
+                drawParallaxMountains(cameraX, cameraY);
+                
+                // RTX: Rayos de luz atmosférica (God Rays) antes del terreno
+                if(rtxEnabled) drawRTXAtmosphere(cameraX, cameraY);
+
+                drawTerrain();
+                
+                // RTX: Sombra dinámica del vehículo proyectada en el suelo
+                if(rtxEnabled) drawRTXShadows();
+
+                drawCollectibles();
+                drawParticles();
+                drawCar();
+                
+                // RTX: Faros Dinámicos (Blend aditivo)
+                if(rtxEnabled) drawRTXHeadlights();
+
+                drawFloatingTexts();
+
+                ctx.restore();
+            }
+            requestAnimationFrame(render);
+        }
+
+        // Funciones de Dibujo Base
+        function drawParallaxMountains(camX, camY) {
+            ctx.fillStyle = selectedMap.id === 'luna' ? 'rgba(255,255,255,0.03)' : 'rgba(100, 150, 100, 0.3)';
+            ctx.beginPath(); ctx.moveTo(camX - 100, camY + height);
+            for (let x = camX - 100; x < camX + width + 100; x += 200) {
+                let y = (height/2) + Math.sin(x * 0.001) * 300 + camY * 0.5;
+                ctx.lineTo(x, y);
+            }
+            ctx.lineTo(camX + width + 100, camY + height); ctx.fill();
+        }
+
+        function drawTerrain() {
+            if (terrainPoints.length === 0) return;
+            ctx.fillStyle = selectedMap.ground;
+            ctx.beginPath();
+            const firstPt = terrainPoints[0];
+            ctx.moveTo(firstPt.x, firstPt.y + 1000); 
+            for (let i = 0; i < terrainPoints.length; i++) ctx.lineTo(terrainPoints[i].x, terrainPoints[i].y);
+            const lastPt = terrainPoints[terrainPoints.length - 1];
+            ctx.lineTo(lastPt.x, lastPt.y + 1000); ctx.closePath(); ctx.fill();
+
+            ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+            ctx.lineWidth = 25; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+            ctx.beginPath();
+            for (let i = 0; i < terrainPoints.length; i++) {
+                if (i === 0) ctx.moveTo(terrainPoints[i].x, terrainPoints[i].y + 10);
+                else ctx.lineTo(terrainPoints[i].x, terrainPoints[i].y + 10);
+            }
+            ctx.stroke();
+
+            ctx.strokeStyle = selectedMap.surface;
+            ctx.lineWidth = 15;
+            ctx.beginPath();
+            for (let i = 0; i < terrainPoints.length; i++) {
+                if (i === 0) ctx.moveTo(terrainPoints[i].x, terrainPoints[i].y);
+                else ctx.lineTo(terrainPoints[i].x, terrainPoints[i].y);
+            }
+            ctx.stroke();
+            if(selectedMap.id === 'nieve') { ctx.strokeStyle = '#E0F7FA'; ctx.lineWidth = 5; ctx.stroke(); }
+        }
+
+        function drawCollectibles() {
+            const time = Date.now() * 0.003;
+            collectibles.forEach(item => {
+                const pos = item.body.position;
+                const floatY = Math.sin(time + item.x) * 5; 
+                ctx.save(); ctx.translate(pos.x, pos.y + floatY);
+                
+                // RTX Bloom Falso (Resplandor)
+                if (rtxEnabled) {
+                    ctx.globalCompositeOperation = 'lighter';
+                    let glow = ctx.createRadialGradient(0,0,5,0,0,40);
+                    glow.addColorStop(0, item.type === 'coin' ? 'rgba(255,215,0,0.6)' : 'rgba(255,50,50,0.6)');
+                    glow.addColorStop(1, 'rgba(0,0,0,0)');
+                    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0,0,40,0,Math.PI*2); ctx.fill();
+                    ctx.globalCompositeOperation = 'source-over';
+                }
+
+                if (item.type === 'coin') {
+                    ctx.fillStyle = '#FFD700'; ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI * 2); ctx.fill();
+                    ctx.strokeStyle = '#DAA520'; ctx.lineWidth = 4; ctx.stroke();
+                    ctx.fillStyle = '#B8860B'; ctx.font = 'bold 22px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('$', 0, 2);
+                } else if (item.type === 'fuel') {
+                    ctx.fillStyle = '#E53935'; ctx.fillRect(-15, -20, 30, 40);
+                    ctx.strokeStyle = '#B71C1C'; ctx.lineWidth = 4; ctx.strokeRect(-10, -25, 10, 5);
+                    ctx.fillStyle = '#FFF'; ctx.fillRect(-10, -5, 20, 10);
+                    ctx.fillStyle = '#E53935'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('GAS', 0, 0);
+                }
+                ctx.restore();
+            });
+        }
+
+        function drawParticles() {
+            particles.forEach(p => {
+                ctx.fillStyle = selectedMap.id === 'luna' ? `rgba(100, 150, 255, ${p.life * 0.5})` : `rgba(180, 180, 180, ${p.life * 0.4})`;
+                ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+            });
+        }
+
+        function drawFloatingTexts() {
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                let ft = floatingTexts[i];
+                ctx.fillStyle = `rgba(${ft.color}, ${ft.life})`; ctx.font = "bold 28px Arial"; ctx.textAlign = "center";
+                ctx.shadowColor = 'black'; ctx.shadowBlur = 4; ctx.fillText(ft.text, ft.x, ft.opY); ctx.shadowBlur = 0; 
+                ft.opY -= 2; ft.life -= 0.02; if (ft.life <= 0) floatingTexts.splice(i, 1);
+            }
+        }
+
+        function drawCar() {
+            ctx.strokeStyle = '#555'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(car.chassis.position.x - 50, car.chassis.position.y); ctx.lineTo(car.wheelA.position.x, car.wheelA.position.y); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(car.chassis.position.x + 50, car.chassis.position.y); ctx.lineTo(car.wheelB.position.x, car.wheelB.position.y); ctx.stroke();
+
+            ctx.save(); ctx.translate(car.chassis.position.x, car.chassis.position.y); ctx.rotate(car.chassis.angle);
+            ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 8;
+            let oy = -15; 
+            
+            let grad = ctx.createLinearGradient(-80, -20 + oy, 80, 20 + oy);
+            grad.addColorStop(0, car.spec.color); grad.addColorStop(1, car.spec.color2);
+            ctx.fillStyle = grad; ctx.strokeStyle = '#111'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.roundRect(-80, -20 + oy, 160, 40, 12); ctx.fill(); ctx.stroke();
+            ctx.shadowColor = 'transparent';
+
+            if (car.spec.id === 'jeep' || car.spec.id === 'tractor') {
+                ctx.beginPath(); ctx.moveTo(-40, -20 + oy); ctx.lineTo(-20, -52 + oy); ctx.lineTo(30, -52 + oy); ctx.lineTo(40, -20 + oy); ctx.closePath(); ctx.fill(); ctx.stroke();
+                let winGrad = ctx.createLinearGradient(-15, -45 + oy, 32, -22 + oy);
+                winGrad.addColorStop(0, '#81D4FA'); winGrad.addColorStop(1, '#4FC3F7');
+                ctx.fillStyle = winGrad; ctx.beginPath(); ctx.moveTo(-15, -46 + oy); ctx.lineTo(25, -46 + oy); ctx.lineTo(32, -22 + oy); ctx.lineTo(-30, -22 + oy); ctx.closePath(); ctx.fill();
+            } else if (car.spec.id === 'buggy') {
+                ctx.strokeStyle = '#222'; ctx.lineWidth = 7; ctx.lineJoin = 'round';
+                ctx.beginPath(); ctx.moveTo(-35, -20 + oy); ctx.lineTo(-15, -48 + oy); ctx.lineTo(25, -48 + oy); ctx.lineTo(45, -20 + oy); ctx.stroke();
+                ctx.fillStyle = '#222'; ctx.fillRect(-85, -35 + oy, 20, 5); ctx.fillRect(-78, -30 + oy, 5, 10);
+            }
+            if(car.spec.id === 'tractor') { ctx.fillStyle = '#444'; ctx.fillRect(40, -65 + oy, 12, 45); }
+
+            ctx.fillStyle = '#FFF'; ctx.beginPath(); ctx.arc(75, -5 + oy, 6, 0, Math.PI*2); ctx.fill(); // Luz Delantera base
+            ctx.fillStyle = '#F44336'; ctx.fillRect(-82, -8 + oy, 6, 12); // Luz Trasera
+
+            ctx.fillStyle = '#FFCCBC'; ctx.beginPath(); ctx.arc(-5, -40 + oy, 13, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = '#3E2723'; ctx.beginPath(); ctx.arc(-5, -43 + oy, 13, Math.PI, 0); ctx.fill(); ctx.fillRect(-5, -43 + oy, 20, 5);
+
+            ctx.restore();
+            drawWheel(car.wheelA, car.spec.wBack); drawWheel(car.wheelB, car.spec.wFront);
+        }
+
+        function drawWheel(wheelBody, radius) {
+            ctx.save(); ctx.translate(wheelBody.position.x, wheelBody.position.y); ctx.rotate(wheelBody.angle);
+            ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 4;
+            ctx.fillStyle = '#1A1A1A'; ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2); ctx.fill();
+            ctx.shadowColor = 'transparent';
+            ctx.strokeStyle = '#000'; ctx.lineWidth = radius > 30 ? 6 : 4; ctx.lineCap = 'butt';
+            for(let i=0; i<8; i++) { ctx.beginPath(); ctx.moveTo(radius - 6, 0); ctx.lineTo(radius, 0); ctx.stroke(); ctx.rotate(Math.PI / 4); }
+            let rinGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, radius * 0.6);
+            rinGrad.addColorStop(0, '#E0E0E0'); rinGrad.addColorStop(1, '#9E9E9E');
+            ctx.fillStyle = rinGrad; ctx.beginPath(); ctx.arc(0, 0, radius * 0.6, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#424242'; ctx.beginPath(); ctx.arc(0, 0, radius * 0.25, 0, Math.PI * 2); ctx.fill();
+            for(let i=0; i<5; i++) { ctx.beginPath(); ctx.arc(radius * 0.4, 0, 3, 0, Math.PI * 2); ctx.fill(); ctx.rotate((Math.PI * 2) / 5); }
+            ctx.restore();
+        }
+
+        // --- SISTEMA DE ILUMINACIÓN RTX ---
+        function drawRTXAtmosphere(camX, camY) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'screen'; // Modo aditivo suave
+            
+            // Origen de la luz (Sol/Luna) arriba a la derecha de la cámara
+            let sunX = camX + width * 0.8;
+            let sunY = camY + height * 0.2;
+
+            let grad = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, width);
+            grad.addColorStop(0, selectedMap.rtxColor); // Color intenso en el centro
+            grad.addColorStop(1, 'rgba(0,0,0,0)'); // Desvanece a transparente
+            
+            ctx.fillStyle = grad;
+            ctx.fillRect(camX, camY, width, height);
+            
+            ctx.restore();
+        }
+
+        function drawRTXShadows() {
+            // Sombra proyectada del coche basándose en la altura del terreno
+            let cx = car.chassis.position.x;
+            let groundY = getTerrainHeightAt(cx);
+            
+            // Calcular qué tan lejos está el coche del suelo
+            let dist = groundY - car.chassis.position.y;
+            
+            // Si está muy alto, la sombra desaparece
+            if(dist > 0 && dist < 400) {
+                ctx.save();
+                ctx.fillStyle = selectedMap.rtxShadow;
+                ctx.beginPath();
+                // Dibujar una elipse achatada (la sombra) que se encoge si saltas muy alto
+                let shadowWidth = 140 - (dist * 0.2); 
+                if(shadowWidth > 0) {
+                    ctx.ellipse(cx, groundY + 15, shadowWidth, 20, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+        }
+
+        function drawRTXHeadlights() {
+            ctx.save();
+            ctx.translate(car.chassis.position.x, car.chassis.position.y);
+            ctx.rotate(car.chassis.angle);
+            
+            ctx.globalCompositeOperation = 'screen'; // Modo luz
+            
+            let ox = 75; // Posición del faro
+            let oy = -20; 
+
+            // Crear gradiente de luz direccional
+            let grad = ctx.createLinearGradient(ox, oy, ox + 800, oy);
+            grad.addColorStop(0, 'rgba(255, 255, 200, 0.85)'); // Foco intenso
+            grad.addColorStop(0.3, 'rgba(255, 255, 200, 0.4)');
+            grad.addColorStop(1, 'rgba(255, 255, 200, 0)'); // Se desvanece
+            
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            // Cono de luz (polígono)
+            ctx.moveTo(ox, oy - 2); 
+            ctx.lineTo(ox + 800, oy - 250); // Haz de luz se abre hacia arriba
+            ctx.lineTo(ox + 800, oy + 250); // Haz de luz se abre hacia abajo
+            ctx.lineTo(ox, oy + 5);
+            ctx.fill();
+            
+            ctx.restore();
+        }
+
+        // --- Utilidades UI / Input ---
+        function updateUI() {
+            uiCoinCount.innerText = coins;
+            uiDistance.innerText = Math.floor(maxDistance) + "m";
+            const fuelPercent = (fuel / maxFuel) * 100;
+            uiFuelBar.style.width = fuelPercent + '%';
+        }
+
+        function setupControls() {
+            const btnGas = document.getElementById('btn-gas'), btnBrake = document.getElementById('btn-brake');
+            const pressGas = (e) => { e.preventDefault(); keys.gas = true; btnGas.classList.add('active'); };
+            const releaseGas = (e) => { e.preventDefault(); keys.gas = false; btnGas.classList.remove('active'); };
+            const pressBrake = (e) => { e.preventDefault(); keys.brake = true; btnBrake.classList.add('active'); };
+            const releaseBrake = (e) => { e.preventDefault(); keys.brake = false; btnBrake.classList.remove('active'); };
+
+            btnGas.addEventListener('touchstart', pressGas, {passive: false}); btnGas.addEventListener('touchend', releaseGas);
+            btnBrake.addEventListener('touchstart', pressBrake, {passive: false}); btnBrake.addEventListener('touchend', releaseBrake);
+            btnGas.addEventListener('mousedown', pressGas); btnGas.addEventListener('mouseup', releaseGas); btnGas.addEventListener('mouseleave', releaseGas);
+            btnBrake.addEventListener('mousedown', pressBrake); btnBrake.addEventListener('mouseup', releaseBrake); btnBrake.addEventListener('mouseleave', releaseBrake);
+
+            window.addEventListener('keydown', (e) => {
+                if(e.code === 'ArrowRight' || e.code === 'KeyD') pressGas(e);
+                if(e.code === 'ArrowLeft' || e.code === 'KeyA') pressBrake(e);
+            });
+            window.addEventListener('keyup', (e) => {
+                if(e.code === 'ArrowRight' || e.code === 'KeyD') releaseGas(e);
+                if(e.code === 'ArrowLeft' || e.code === 'KeyA') releaseBrake(e);
+            });
+        }
+
+        function resizeCanvas() { 
+            width = window.innerWidth; 
+            height = window.innerHeight; 
+            canvas.width = width; 
+            canvas.height = height; 
+        }
+
+        window.onload = init;
+    </script>
+<!-- Code injected by live-server -->
+<script>
+	// <![CDATA[  <-- For SVG support
+	if ('WebSocket' in window) {
+		(function () {
+			function refreshCSS() {
+				var sheets = [].slice.call(document.getElementsByTagName("link"));
+				var head = document.getElementsByTagName("head")[0];
+				for (var i = 0; i < sheets.length; ++i) {
+					var elem = sheets[i];
+					var parent = elem.parentElement || head;
+					parent.removeChild(elem);
+					var rel = elem.rel;
+					if (elem.href && typeof rel != "string" || rel.length == 0 || rel.toLowerCase() == "stylesheet") {
+						var url = elem.href.replace(/(&|\?)_cacheOverride=\d+/, '');
+						elem.href = url + (url.indexOf('?') >= 0 ? '&' : '?') + '_cacheOverride=' + (new Date().valueOf());
+					}
+					parent.appendChild(elem);
+				}
+			}
+			var protocol = window.location.protocol === 'http:' ? 'ws://' : 'wss://';
+			var address = protocol + window.location.host + window.location.pathname + '/ws';
+			var socket = new WebSocket(address);
+			socket.onmessage = function (msg) {
+				if (msg.data == 'reload') window.location.reload();
+				else if (msg.data == 'refreshcss') refreshCSS();
+			};
+			if (sessionStorage && !sessionStorage.getItem('IsThisFirstTime_Log_From_LiveServer')) {
+				console.log('Live reload enabled.');
+				sessionStorage.setItem('IsThisFirstTime_Log_From_LiveServer', true);
+			}
+		})();
+	}
+	else {
+		console.error('Upgrade your browser. This Browser is NOT supported WebSocket for Live-Reloading.');
+	}
+	// ]]>
+</script>
+
+</body></html>
